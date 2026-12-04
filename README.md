@@ -1,42 +1,59 @@
-# Microsoft Foundry and AI Gateway in East US 2
+# Microsoft Foundry and AI Gateway
 
-The active deployment is in resource group `rg-foundry-aigateway`, East US 2,
-in subscription `fb7dfa70-78b9-4e56-8d2d-fa2eff765241`. The former
+The active resources are in resource group `rg-foundry-aigateway` in
+subscription `fb7dfa70-78b9-4e56-8d2d-fa2eff765241`. The former
 `rg-foundry-aigateway-sweden` deployment has been deleted.
 
 The dedicated `Microsoft.ApiManagement/aigateways` resource
-`aigw-us-c2yj6j` has a **public HTTPS frontend** and uses its
-system-assigned identity and the account-scoped Foundry User role to reach
-the private Foundry account `fdry-aigw-us-c2yj6j`. Foundry public networking
-and local key authentication are disabled; private DNS and a private
-endpoint provide backend connectivity. The new gateway does **not** support
-the former APIM gateway's inbound private endpoint. Gateway-wide runtime keys
-authorize access to all registered models, not individual models.
+`aigw-us-c2yj6j` still runs in **East US 2** with the same **public HTTPS
+frontend**. DeepSeek, Claude, the new Astra alias, and `model-router` use the
+`bulento-3340-centralus` project in the `bulento-3340-centralus-resource` Foundry
+account in **Central US**. The original 2M-TPM Astra alias still uses `bulento-3340-resource` in
+**East US**. DeepSeek and Claude kept their existing aliases. Kimi's deployment,
+registration, and alias were removed and replaced with `model-router`.
+
+The gateway uses its managed identity to connect to Foundry, where local key
+authentication is disabled. Gateway-wide runtime keys authorize access to all
+registered models, not individual models.
 
 The gateway service reports the `Premium` SKU. Check current pricing before
-recreating or changing it. The model deployments below use `GlobalStandard`;
-resource location does not by itself guarantee that inference processing
-remains in the US.
+recreating or changing it. **Central US** is the resource location. US Data Zone
+Standard processes inference within the US data zone, not exclusively in that
+region. Global Standard does not pin processing to the US.
 
 ## Models and endpoints
 
 These aliases are deployed and have passed direct gateway inference:
 
-| Gateway alias | Foundry catalog model | Protocol | Tokens/minute | Requests/minute |
-|---|---|---|---:|---:|
-| `FW-DeepSeek-V4.1-Flash` | `DeepSeek-V4-Flash`, version `2026-04-23` | OpenAI chat completions | 250,000 | 250 |
-| `FW-Kimi-K3` | `FW-Kimi-K3`, version `1` | OpenAI chat completions | 500,000 | 500 |
-| `Kimi-K3.1-Pro` | `Kimi-K3.1-Pro`, version `2026-11-04` | OpenAI chat completions and Responses | 100,000 | 100 |
-| `gpt-6-astra` | `gpt-6-astra`, version `2026-09-03` | OpenAI chat completions | 250,000 | 250 |
-| `claude-opus-5-5` | `claude-opus-5-5`, version `2` | Anthropic Messages | 40,000 | 40 |
+| Gateway alias | Foundry catalog model | Protocol | Deployment type | Tokens/minute | Requests/minute |
+|---|---|---|---|---:|---:|
+| `FW-DeepSeek-V4.1-Flash` | `DeepSeek-V4-Flash`, version `2026-04-23` | OpenAI chat completions | US Data Zone Standard | 250,000 | 250 |
+| `claude-opus-5-5` | `claude-opus-5-5`, version `2` | Anthropic Messages | Global Standard | 117,000 | 117 |
+| `bulento-3340-centralus-resource/gpt-6-2-astra` | `gpt-6.2-astra`, version `2026-11-17` | OpenAI chat completions and Responses | US Data Zone Standard | 333,000 | 333 |
+| `model-router` | `model-router`, version `2025-11-18` | OpenAI chat completions and Responses | Global Standard | 2,000,000 | 2,000 |
+| `bulento-3340-resource/gpt-6-2-astra` (East US) | `gpt-6.2-astra`, version `2026-11-17` | OpenAI chat completions and Responses | Global Standard | 2,000,000 | 2,000 |
 
-These are deployed allocations. `Kimi-K3.1-Pro` uses all 100 units of its
-approved East US 2 quota as verified on November 20, 2026. Capacity increases
-do not raise a model's context window or guarantee that a large VS Code agent
-request fits within its per-minute budget.
+These are deployed allocations, not context-window limits.
 
-`model-router`, `gpt-chat-latest`, and `claude-opus-5-5-fast` were retired
-from both the East US 2 Foundry account and its dedicated gateway.
+Claude's active Central US allocation was raised from 40 to 117 units using
+all unallocated Global Standard quota. Another 40 units remain assigned to
+the retained East US Claude deployment. DeepSeek, model router, and Data Zone
+Astra already use their full approved quota pools; the original East US Astra
+allocation remains unchanged. Higher allocations require approved quota or
+an explicit reallocation from another deployment.
+
+The obsolete `bulento-3340-westus3-resource/gpt-6-2-astra` compatibility
+alias was removed after the migration. The two retained Astra aliases each
+have one backend. The East US deployment is separately selectable, not
+automatic failover. West US 3 has no remaining model deployments.
+
+Central India did not list any of these four model families. Central US
+supports the deployed versions and ties the lowest published Astra Data Zone
+short-context rates checked against the Azure Retail Prices API. Its rates
+match West US 3, not a new discount; relocating does not increase TPM.
+
+`FW-Kimi-K3`, `Kimi-K3.1-Pro`, `gpt-6-astra`, `gpt-chat-latest`, and
+`claude-opus-5-5-fast` are no longer in the live gateway inventory.
 
 Use the gateway hostname returned by Azure or the gateway Terraform output,
 not a hostname inferred from the resource name. The current operation URLs
@@ -55,7 +72,7 @@ store and never commit or print them.
 
 ### DeepSeek throughput and context
 
-The DeepSeek deployment currently has Global Standard capacity 250, with
+The live DeepSeek route uses US Data Zone Standard capacity 250, with
 250,000 tokens and 250 requests per minute. The deployed `DeepSeek-V4-Flash`
 version `2026-04-23` lists a 1,000,000-token context window and 128,000 output
 tokens in its [Azure catalog entry](https://ai.azure.com/catalog/models/DeepSeek-V4-Flash);
@@ -66,37 +83,24 @@ the token rate even when replies are short. On a 429, honor the server's
 retry delay, reduce or compact history, or wait before retrying. Sustained
 larger workloads require a quota increase and a reviewed capacity change.
 
-### Kimi throughput and context
+### Model router
 
-The local VS Code **AI Gateway (Entra ID)** provider now selects
-`Kimi-K3.1-Pro`. Its 100 units use the model-specific Moonshot quota, not the
-shared Fireworks pool. The previous Azure alias remains available as a
-fallback. The provider also exposes `gpt-6.2-astra` through the separately
-added `bulento-3340-resource/gpt-6-2-astra` gateway alias.
-
-The legacy Fireworks Kimi Global Standard capacity is 500, with **500,000 tokens and 500 requests
-per minute**, increased from 10,000 TPM and 10 RPM. This uses the full approved
-`AIServices.GlobalStandard.Fireworks` quota in East US 2, verified on
-November 12, 2026; no shared Fireworks quota remains for another deployment.
-It remains pay-per-token, without a provisioned-capacity commitment.
-
-The model's 1,000,000-token context window is separate from this per-minute
-rate budget. VS Code resends history, instructions, and tool definitions, so
-large chats or concurrent requests can still exhaust it. Compact or start a
-new chat when needed, and honor the backend retry delay instead of retrying
-immediately. A higher rate requires an approved Fireworks quota increase.
+Send `model: model-router` to the OpenAI Chat Completions or Responses URL
+above. Foundry [model router](https://learn.microsoft.com/azure/foundry/openai/how-to/model-router-configure)
+selects the underlying model for each request in Balanced mode.
 
 ## VS Code
 
-The local **AI Gateway (Entra ID)** provider offers `claude-opus-5-5`,
-`FW-DeepSeek-V4.1-Flash`, `Kimi-K3.1-Pro`, and `gpt-6.2-astra`, with these
-maximum token limits:
+The installed **AI Gateway (Entra ID)** provider now replaces its retired
+`Kimi-K3.1-Pro` entry with `model-router`, matching the live gateway alias.
+The router advertises conservative 128,000-context/16,384-output client
+limits because its effective limits depend on the selected pool model.
+For direct model selection, the catalog limits are:
 
 | Model | Maximum context tokens | Maximum input tokens | Maximum output tokens |
 |---|---:|---:|---:|
 | [claude-opus-5-5](https://ai.azure.com/catalog/models/claude-opus-5-5), version `2` | 1,000,000 | 1,000,000 | 128,000 |
 | `FW-DeepSeek-V4.1-Flash` (deployed `DeepSeek-V4-Flash`) | 1,000,000 | 1,000,000 | 128,000 |
-| [Kimi-K3.1-Pro](https://ai.azure.com/catalog/models/Kimi-K3.1-Pro), version `2026-11-04` | 1,048,576 | 1,048,576 | 262,144 |
 | [gpt-6.2-astra](https://ai.azure.com/catalog/models/gpt-6.2-astra), version `2026-11-17` | 1,050,000 | 922,000 | 128,000 |
 
 Astra's separate input limit is documented in the
@@ -112,8 +116,9 @@ allowances or per-minute quotas. The provider advertises an explicit shared
 window instead of the former 65,536-input/8,192-output cap, which could reject
 static instructions and tool definitions before inference. SDK output-token
 requests are honored up to the model's ceiling. Requests without an output
-override use that ceiling; large requests can cost more and still hit HTTP 429
-under the unchanged Azure TPM/RPM allocations.
+override reserve 8,192 output tokens rather than the full ceiling, reducing
+unnecessary token-rate reservations without lowering advertised model
+limits. Large or concurrent requests can still exceed Azure TPM/RPM limits.
 
 The provider preserves VS Code system messages (role `3`) for both Chat
 Completions and native Claude Messages requests. An
@@ -141,6 +146,11 @@ mean an invalid gateway key; it does not by itself indicate that Foundry
 local keys should be enabled. Check the client credential and retry a new chat.
 
 ## Terraform roots and ownership
+
+The roots below still describe the prior East US 2 model configuration and
+do not include the live Central US deployments or gateway provider. Reconcile
+their configuration and state before applying them; otherwise they can
+recreate retired deployments or alter the active aliases.
 
 - [US foundation](terraform/us-foundation/README.md) manages the Foundry
   account, project, deployments, VNet, subnets, private endpoint, and DNS.

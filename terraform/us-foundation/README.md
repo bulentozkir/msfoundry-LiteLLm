@@ -1,5 +1,9 @@
 # East US 2 Foundry foundation
 
+See the [live Central US and East US inventory](../../README.md#models-and-endpoints).
+This root still declares the previous East US 2 model configuration and
+default project. Reconcile configuration and state before applying it.
+
 This root manages the private Foundry account and project, model deployments,
 VNet, subnets, network security groups, private endpoint, and private DNS.
 The existing `rg-foundry-aigateway` resource group is read, not managed by
@@ -7,8 +11,8 @@ Terraform. The dedicated gateway is owned by the independent
 [US AI Gateway root](../us-ai-gateway/README.md).
 
 Foundry public networking and local authentication are disabled. The gateway
-uses its managed identity to connect through the private endpoint. The active
-foundation deploys DeepSeek, Moonshot Kimi K3.1 Pro, legacy Fireworks Kimi K3,
+used its managed identity to connect through the private endpoint before the
+cutover. This configuration declares DeepSeek, Moonshot Kimi K3.1 Pro, legacy Fireworks Kimi K3,
 GPT-6 Astra, and Claude Opus 5.5. DeepSeek's default capacity is 250.
 Applying the Claude deployment accepts the
 Anthropic Marketplace terms using the real organization attestation supplied

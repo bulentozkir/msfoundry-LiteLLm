@@ -1,5 +1,10 @@
 # East US 2 dedicated AI Gateway
 
+The gateway remains in East US 2. Its [live aliases](../../README.md#models-and-endpoints)
+now use the Central US Foundry provider, except for the retained East US Astra
+route. This root still declares the former backend. Reconcile configuration
+and state before applying it.
+
 This root consumes the **local** `gateway_foundation` output from the sibling
 `us-foundation` Terraform state. It manages a new
 `Microsoft.ApiManagement/aigateways` resource, not the retired API Management
@@ -46,10 +51,10 @@ reviewed `model_endpoint_overrides` entry when appropriate. The root also
 rejects colliding normalized resource names and the explicitly excluded Fable,
 Phi, GPT mini and GLM models.
 
-The live gateway registers `gpt-6-astra`, `FW-Kimi-K3`, `Kimi-K3.1-Pro`,
-`FW-DeepSeek-V4.1-Flash`, and `claude-opus-5-5`. Both Kimi K3.1 Pro endpoints
-were verified using Microsoft Entra ID. The previous Kimi alias is still
-available. The `model-router`, `gpt-chat-latest`, and `claude-opus-5-5-fast`
+Before the migration, the gateway registered `gpt-6-astra`, `FW-Kimi-K3`,
+`Kimi-K3.1-Pro`, `FW-DeepSeek-V4.1-Flash`, and `claude-opus-5-5`. Both Kimi K3.1
+Pro endpoints were verified using Microsoft Entra ID. The
+`model-router`, `gpt-chat-latest`, and `claude-opus-5-5-fast`
 aliases and registrations were retired without changing the gateway,
 runtime key, identity, networking, or the remaining registrations.
 

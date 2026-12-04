@@ -3,7 +3,9 @@
 The gateway remains in East US 2. Its [live aliases](../../README.md#models-and-endpoints)
 now use the Central US Foundry provider, except for the retained East US Astra
 route. This root still declares the former backend. Reconcile configuration
-and state before applying it.
+and state before applying it. The [live-model root](../us-models/README.md)
+separately owns the new DeepSeek 1017 and Claude fast deployments and gateway
+routes; do not apply this historical root to manage them.
 
 This root consumes the **local** `gateway_foundation` output from the sibling
 `us-foundation` Terraform state. It manages a new

@@ -2,7 +2,9 @@
 
 See the [live Central US and East US inventory](../../README.md#models-and-endpoints).
 This root still declares the previous East US 2 model configuration and
-default project. Reconcile configuration and state before applying it.
+default project. The [live-model root](../us-models/README.md) separately owns
+the new Central US DeepSeek 1017 and Claude fast deployments and gateway
+routes. Do not apply this historical root to reconcile those live models.
 
 This root manages the private Foundry account and project, model deployments,
 VNet, subnets, network security groups, private endpoint, and private DNS.

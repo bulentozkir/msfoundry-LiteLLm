@@ -9,14 +9,15 @@ The dedicated `Microsoft.ApiManagement/aigateways` resource
 frontend**. DeepSeek, Claude, the new Astra alias, and `model-router` use the
 `bulento-3340-centralus` project in the `bulento-3340-centralus-resource` Foundry
 account in **Central US**. The original 2M-TPM Astra alias still uses `bulento-3340-resource` in
-**East US**. DeepSeek and Claude kept their existing aliases. Kimi's deployment,
+**East US**. DeepSeek now uses the `DeepSeek-V4.1-Flash-1017` catalog model
+and alias, alongside separate regular and fast Claude routes. Kimi's deployment,
 registration, and alias were removed and replaced with `model-router`.
 
 The gateway uses its managed identity to connect to Foundry, where local key
 authentication is disabled. Gateway-wide runtime keys authorize access to all
 registered models, not individual models.
 
-The gateway service reports the `Premium` SKU. Check current pricing before
+The gateway service reports the `Standard` SKU. Check current pricing before
 recreating or changing it. **Central US** is the resource location. US Data Zone
 Standard processes inference within the US data zone, not exclusively in that
 region. Global Standard does not pin processing to the US.
@@ -27,8 +28,9 @@ These aliases are deployed and have passed direct gateway inference:
 
 | Gateway alias | Foundry catalog model | Protocol | Deployment type | Tokens/minute | Requests/minute |
 |---|---|---|---|---:|---:|
-| `FW-DeepSeek-V4.1-Flash` | `DeepSeek-V4-Flash`, version `2026-04-23` | OpenAI chat completions | US Data Zone Standard | 250,000 | 250 |
+| `DeepSeek-V4.1-Flash-1017` | `DeepSeek-V4.1-Flash-1017`, version `2026-10-17` | OpenAI chat completions | Global Standard | 250,000 | 250 |
 | `claude-opus-5-5` | `claude-opus-5-5`, version `2` | Anthropic Messages | Global Standard | 117,000 | 117 |
+| `claude-opus-5-5-fast` | `claude-opus-5-5-fast`, version `2` | Anthropic Messages | Global Standard | 10,000 | 10 |
 | `bulento-3340-centralus-resource/gpt-6-2-astra` | `gpt-6.2-astra`, version `2026-11-17` | OpenAI chat completions and Responses | US Data Zone Standard | 333,000 | 333 |
 | `model-router` | `model-router`, version `2025-11-18` | OpenAI chat completions and Responses | Global Standard | 2,000,000 | 2,000 |
 | `bulento-3340-resource/gpt-6-2-astra` (East US) | `gpt-6.2-astra`, version `2026-11-17` | OpenAI chat completions and Responses | Global Standard | 2,000,000 | 2,000 |
@@ -37,10 +39,12 @@ These are deployed allocations, not context-window limits.
 
 Claude's active Central US allocation was raised from 40 to 117 units using
 all unallocated Global Standard quota. Another 40 units remain assigned to
-the retained East US Claude deployment. DeepSeek, model router, and Data Zone
+the retained East US Claude deployment. DeepSeek 1017 uses 250 of its 1,000
+approved Global Standard units; Claude fast starts at the catalog default
+of 10 units from its separate 63-unit pool. Model router and Data Zone
 Astra already use their full approved quota pools; the original East US Astra
-allocation remains unchanged. Higher allocations require approved quota or
-an explicit reallocation from another deployment.
+allocation remains unchanged. Larger allocations require a reviewed
+capacity change within available quota.
 
 The obsolete `bulento-3340-westus3-resource/gpt-6-2-astra` compatibility
 alias was removed after the migration. The two retained Astra aliases each
@@ -53,7 +57,7 @@ short-context rates checked against the Azure Retail Prices API. Its rates
 match West US 3, not a new discount; relocating does not increase TPM.
 
 `FW-Kimi-K3`, `Kimi-K3.1-Pro`, `gpt-6-astra`, `gpt-chat-latest`, and
-`claude-opus-5-5-fast` are no longer in the live gateway inventory.
+`FW-DeepSeek-V4.1-Flash` are no longer in the live gateway inventory.
 
 Use the gateway hostname returned by Azure or the gateway Terraform output,
 not a hostname inferred from the resource name. The current operation URLs
@@ -72,16 +76,26 @@ store and never commit or print them.
 
 ### DeepSeek throughput and context
 
-The live DeepSeek route uses US Data Zone Standard capacity 250, with
-250,000 tokens and 250 requests per minute. The deployed `DeepSeek-V4-Flash`
-version `2026-04-23` lists a 1,000,000-token context window and 128,000 output
-tokens in its [Azure catalog entry](https://ai.azure.com/catalog/models/DeepSeek-V4-Flash);
-these are distinct from the per-minute quota. The gateway alias
-`FW-DeepSeek-V4.1-Flash` does not change the underlying model version or limits.
+The live DeepSeek route uses Global Standard capacity 250, with
+250,000 tokens and 250 requests per minute. The deployed
+`DeepSeek-V4.1-Flash-1017` version `2026-10-17` lists a 1,000,000-token context
+window and 128,000 output tokens in its
+[Azure catalog entry](https://ai.azure.com/catalog/models/DeepSeek-V4.1-Flash-1017);
+these are distinct from the per-minute quota. This is an actual model upgrade,
+not a rename of the old `DeepSeek-V4-Flash` deployment. The new model supports
+only Global Standard in the target account, so inference is no longer
+restricted to the US data zone.
 Long histories and tool definitions are resent on each turn and can exhaust
 the token rate even when replies are short. On a 429, honor the server's
 retry delay, reduce or compact history, or wait before retrying. Sustained
-larger workloads require a quota increase and a reviewed capacity change.
+larger workloads require a reviewed allocation increase within available
+quota, or a quota increase if that pool is exhausted.
+
+Claude fast uses the same model weights as regular Opus 5.5 with a faster,
+higher-priced inference configuration. It has its own deployment and quota;
+regular Claude is unchanged. See its
+[catalog entry](https://ai.azure.com/catalog/models/claude-opus-5-5-fast).
+Native fast-mode responses can report `claude-opus-5-5` as the response model.
 
 ### Model router
 
@@ -91,8 +105,9 @@ selects the underlying model for each request in Balanced mode.
 
 ## VS Code
 
-The installed **AI Gateway (Entra ID)** provider now replaces its retired
-`Kimi-K3.1-Pro` entry with `model-router`, matching the live gateway alias.
+The installed **AI Gateway (Entra ID)** provider includes
+`DeepSeek-V4.1-Flash-1017` and `claude-opus-5-5-fast`, alongside regular Claude,
+`model-router`, and the retained East US Astra route.
 The router advertises conservative 128,000-context/16,384-output client
 limits because its effective limits depend on the selected pool model.
 For direct model selection, the catalog limits are:
@@ -100,7 +115,8 @@ For direct model selection, the catalog limits are:
 | Model | Maximum context tokens | Maximum input tokens | Maximum output tokens |
 |---|---:|---:|---:|
 | [claude-opus-5-5](https://ai.azure.com/catalog/models/claude-opus-5-5), version `2` | 1,000,000 | 1,000,000 | 128,000 |
-| `FW-DeepSeek-V4.1-Flash` (deployed `DeepSeek-V4-Flash`) | 1,000,000 | 1,000,000 | 128,000 |
+| [claude-opus-5-5-fast](https://ai.azure.com/catalog/models/claude-opus-5-5-fast), version `2` | 1,000,000 | 1,000,000 | 128,000 |
+| [DeepSeek-V4.1-Flash-1017](https://ai.azure.com/catalog/models/DeepSeek-V4.1-Flash-1017), version `2026-10-17` | 1,000,000 | 1,000,000 | 128,000 |
 | [gpt-6.2-astra](https://ai.azure.com/catalog/models/gpt-6.2-astra), version `2026-11-17` | 1,050,000 | 922,000 | 128,000 |
 
 Astra's separate input limit is documented in the
@@ -147,10 +163,17 @@ local keys should be enabled. Check the client credential and retry a new chat.
 
 ## Terraform roots and ownership
 
-The roots below still describe the prior East US 2 model configuration and
-do not include the live Central US deployments or gateway provider. Reconcile
-their configuration and state before applying them; otherwise they can
-recreate retired deployments or alter the active aliases.
+The [live-model root](terraform/us-models/README.md) manages the new Central US
+DeepSeek 1017 and Claude fast deployments, registrations, and aliases in
+independent local state. It reads the existing account, gateway, and provider
+without changing networking, identities, roles, keys, or other models.
+It stages and verifies replacement routes before retiring the old DeepSeek
+alias, registration, and deployment.
+
+The roots below still describe the prior East US 2 configuration. Their state
+is separate from the live-model root. Do not apply them to reconcile the live
+Central US models; otherwise they can recreate retired deployments or alter
+active aliases.
 
 - [US foundation](terraform/us-foundation/README.md) manages the Foundry
   account, project, deployments, VNet, subnets, private endpoint, and DNS.
@@ -160,11 +183,12 @@ recreate retired deployments or alter the active aliases.
   aliases, and runtime-key resource. It reads nonsecret connection metadata
   from the local foundation state.
 
-Restrict access to both Terraform state files: the foundation state can
+Restrict access to all Terraform state files: the historical foundation state can
 contain Anthropic Marketplace attestation information, and a remote-state
-reader can access its complete snapshot. The gateway root does not retrieve
-or intentionally store the runtime key. Review plans, quota, pricing, RBAC,
-and network changes before applying either root.
+reader can access its complete snapshot. The live-model root instead uses
+an ephemeral input and write-only request body for attestation values.
+Neither it nor the gateway root retrieves the runtime key. Review plans,
+quota, pricing, RBAC, and network changes before applying any root.
 
 The older [APIM foundation](terraform/apim-only/README.md),
 [APIM AI Gateway](terraform/apim-ai-gateway/README.md), and

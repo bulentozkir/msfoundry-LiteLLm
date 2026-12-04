@@ -1,5 +1,98 @@
 # APIM AI Gateway and three Foundry deployments
 
+## Central US DeepSeek 1017 and Claude fast publication - 2026-12-04
+
+Status: Deployed
+
+- Recipe: Terraform (`recipe.type = terraform`).
+- Root: `terraform/us-models`, with independent, ignored local state.
+- Target: subscription `fb7dfa70-78b9-4e56-8d2d-fa2eff765241`,
+  resource group `rg-foundry-aigateway`, existing account
+  `bulento-3340-centralus-resource`, project `bulento-3340-centralus`
+  in Central US, and existing gateway `aigw-us-c2yj6j` in East US 2.
+- Replace `FW-DeepSeek-V4.1-Flash` with the actual catalog model
+  `DeepSeek-V4.1-Flash-1017`, version `2026-10-17`, at 250 Global Standard
+  units. The new model supports only Global Standard: inference is global,
+  unlike the old US Data Zone deployment.
+- Add `claude-opus-5-5-fast`, version `2`, at the catalog default of 10
+  Global Standard units. Reuse the existing real Anthropic attestation through
+  an ephemeral variable and write-only request body.
+- Stage both models and gateway routes before removing the old DeepSeek
+  alias, registration, and deployment. Verify inference before updating the
+  installed VS Code Entra provider and retiring the old route.
+- Preserve all other deployments and aliases, gateway SKU, provider resources,
+  runtime keys, identities, RBAC, and networking. The existing gateway
+  currently reports Standard, not the historical Premium SKU.
+- The previous foundation and gateway roots target historical backends and
+  must not be applied for this change.
+
+### Section 7: Validation Proof - Central US model publication
+
+All validation checks pass:
+
+- [x] Terraform and Azure CLI installed; target subscription authenticated.
+- [x] Scoped root initialized; recursive formatting and configuration valid.
+- [x] Focused mock-provider routing and provider-binding tests pass.
+- [x] Refreshed saved plan reviewed; only requested model children change.
+- [x] Local state accessible; no unresolved template variables or invalid
+      variable JSON files.
+- [x] No application runtime or build required; no new roles or permissions.
+
+- At `2026-12-04T11:29:44Z`, Terraform 1.17.2 with AzAPI 2.12.0 passed
+  initialization, recursive formatting, validation, and both focused
+  mock-provider tests in `terraform/us-models`.
+- The official `azure-validate` Bash Terraform preflight passed all nine
+  applicable checks using the installed Windows CLIs. No variable JSON file
+  applies. The three legacy DeepSeek children were imported read-only and
+  frozen for the cutover; no live resource was changed by adoption.
+- The refreshed `tfplan-stage` is complete and not errored. Machine inspection
+  permits exactly six creates: the two requested deployments, their
+  registrations, and their aliases. There are no updates or deletes.
+  SHA256: `DA895E2588FE6FF0420B29BE71556581FCB73DDAA653F0000702BDC389BC88A5`.
+- Live catalog and model-capacity checks confirmed the exact versions and
+  Global Standard availability: 1,000 DeepSeek units and 63 Claude fast units,
+  before allocating 250 and 10 respectively.
+- No application is being deployed, so application build and Azure Node.js
+  runtime checks are not applicable. The existing VS Code provider's 16
+  baseline tests passed on VS Code's embedded Node.js 24.22.3.
+- Static RBAC review: no role resources or new identities are declared.
+  The existing gateway identity has account-scoped Foundry User on the target
+  Central US account. No new permission, key, networking, or SKU change applies.
+- The reviewed stage apply added exactly six resources, changing and
+  destroying none. Both new aliases returned HTTP 200 and exactly
+  `MODEL_READY` using Entra authentication at their native gateway endpoints.
+- The installed VS Code provider now publishes five models. All 20 provider
+  tests pass. Both new models completed actual tool-call/tool-result round
+  trips through that provider and returned exactly `TOOL_READY`.
+- After the working client cutover, formatting, validation, and both
+  Terraform tests passed again. The refreshed `tfplan-retire` contains
+  exactly three deletes: the adopted old DeepSeek alias, registration, and
+  Central US deployment. It changes no replacement or unrelated resource.
+  SHA256: `BCF54C14FAB8E0536F0BFBE1AC019FAC5C59610A92DC75BA04B21093EAE9A00D`.
+- The retirement apply deleted exactly those three children, in alias,
+  registration, then deployment order. It added and changed nothing.
+- The final refreshed full plan exited 0 with no changes. The ephemeral
+  attestation is absent from saved-plan variables. Its write-only value is
+  null in state and backup; only nonsecret type metadata remains.
+- Live inventory now has six gateway aliases and five Central US deployments.
+  The old DeepSeek alias, registration, and Central US deployment are absent;
+  its former inference route returns HTTP 404. Both new aliases still return
+  HTTP 200 and exactly `MODEL_READY` after retirement.
+- Baseline comparison confirms the gateway SKU, identity, frontend, network,
+  all four provider resources, four retained aliases, and three retained
+  Central US deployments are unchanged.
+- Regular Claude, model router, and both retained Astra aliases each passed
+  post-cutover inference with exactly `RETAINED_READY`.
+- The VS Code model catalog is persistent on disk. Existing VS Code windows
+  must be fully closed and reopened to refresh the shared model host.
+
+### Deployment endpoints
+
+- DeepSeek: <https://aigw-us-c2-jcr733hpvms4w.eastus2-01.ai.gateway.azure.com/default/models/openai/v1/chat/completions>
+- Claude fast: <https://aigw-us-c2-jcr733hpvms4w.eastus2-01.ai.gateway.azure.com/default/models/anthropic/v1/messages>
+
+---
+
 ## East US 2 model retirement - 2026-11-20
 
 Status: Deployed

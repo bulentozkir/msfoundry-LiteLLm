@@ -1,9 +1,11 @@
 locals {
   resource_group_id = "/subscriptions/${var.subscription_id}/resourceGroups/${var.resource_group_name}"
   foundry_id        = "${local.resource_group_id}/providers/Microsoft.CognitiveServices/accounts/${var.foundry_account_name}"
+  astra_foundry_id  = "${local.resource_group_id}/providers/Microsoft.CognitiveServices/accounts/${var.astra_foundry_account_name}"
   gateway_id        = "${local.resource_group_id}/providers/Microsoft.ApiManagement/aigateways/${var.gateway_name}"
   workspace_id      = "${local.gateway_id}/workspaces/default"
   provider_id       = "${local.workspace_id}/modelProviders/${var.foundry_account_name}"
+  astra_provider_id = "${local.workspace_id}/modelProviders/${var.astra_foundry_account_name}"
   management_api    = "2025-09-01-preview"
 
   models = {
@@ -25,6 +27,15 @@ locals {
       capacity        = 10
       endpoints       = ["/anthropic/v1/messages"]
     }
+    gpt63_astra = {
+      deployment_name = "gpt-6.3-astra"
+      catalog_name    = "gpt-6.3-astra"
+      format          = "OpenAI"
+      version         = "2026-12-11"
+      sku_name        = "GlobalStandard"
+      capacity        = 1000
+      endpoints       = ["/openai/v1/chat/completions", "/openai/v1/responses"]
+    }
   }
 }
 
@@ -37,6 +48,23 @@ data "azapi_resource" "foundry" {
     postcondition {
       condition     = lower(self.output.location) == "centralus" && self.output.properties.disableLocalAuth
       error_message = "Use the existing Central US account with local key authentication disabled."
+    }
+  }
+}
+
+data "azapi_resource" "astra_foundry" {
+  type                   = "Microsoft.CognitiveServices/accounts@2025-04-01-preview"
+  resource_id            = local.astra_foundry_id
+  response_export_values = ["location", "properties.disableLocalAuth", "properties.publicNetworkAccess"]
+
+  lifecycle {
+    postcondition {
+      condition = (
+        lower(self.output.location) == "eastus2" &&
+        self.output.properties.disableLocalAuth &&
+        self.output.properties.publicNetworkAccess == "Disabled"
+      )
+      error_message = "Use the existing private East US 2 Astra account with local key authentication disabled."
     }
   }
 }
@@ -70,13 +98,29 @@ data "azapi_resource" "foundry_provider" {
   }
 }
 
+data "azapi_resource" "astra_foundry_provider" {
+  type                   = "Microsoft.ApiManagement/aigateways/workspaces/modelProviders@${local.management_api}"
+  resource_id            = local.astra_provider_id
+  response_export_values = ["properties.kind", "properties.foundry.resourceIds"]
+
+  lifecycle {
+    postcondition {
+      condition = (
+        self.output.properties.kind == "Foundry" &&
+        contains([for id in self.output.properties.foundry.resourceIds : lower(id)], lower(local.astra_foundry_id))
+      )
+      error_message = "The existing Astra gateway provider must authenticate to the selected East US 2 account."
+    }
+  }
+}
+
 resource "azapi_resource" "deployment" {
   for_each = local.models
 
   type      = "Microsoft.CognitiveServices/accounts/deployments@2025-10-01-preview"
   name      = each.value.deployment_name
-  parent_id = data.azapi_resource.foundry.id
-  locks     = [local.foundry_id]
+  parent_id = each.key == "gpt63_astra" ? data.azapi_resource.astra_foundry.id : data.azapi_resource.foundry.id
+  locks     = [each.key == "gpt63_astra" ? local.astra_foundry_id : local.foundry_id]
 
   body = {
     sku = {
@@ -117,7 +161,7 @@ resource "azapi_resource" "gateway_model" {
 
   type      = "Microsoft.ApiManagement/aigateways/workspaces/modelProviders/models@${local.management_api}"
   name      = replace(lower(each.value.deployment_name), "/[^a-z0-9-]+/", "-")
-  parent_id = data.azapi_resource.foundry_provider.id
+  parent_id = each.key == "gpt63_astra" ? data.azapi_resource.astra_foundry_provider.id : data.azapi_resource.foundry_provider.id
 
   body = {
     properties = merge({
@@ -151,4 +195,20 @@ resource "azapi_resource" "model_alias" {
   }
 
   schema_validation_enabled = false
+}
+
+# Gateway child resources require an explicit import API version.
+import {
+  to = azapi_resource.deployment["gpt63_astra"]
+  id = "${local.astra_foundry_id}/deployments/gpt-6.3-astra?api-version=2025-10-01-preview"
+}
+
+import {
+  to = azapi_resource.gateway_model["gpt63_astra"]
+  id = "${local.astra_provider_id}/models/gpt-6-3-astra?api-version=${local.management_api}"
+}
+
+import {
+  to = azapi_resource.model_alias["gpt63_astra"]
+  id = "${local.workspace_id}/aliases/gpt-6-3-astra?api-version=${local.management_api}"
 }

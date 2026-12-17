@@ -16,6 +16,12 @@ variable "foundry_account_name" {
   default     = "bulento-3340-centralus-resource"
 }
 
+variable "astra_foundry_account_name" {
+  description = "Existing private East US 2 Foundry account for GPT-6.3 Astra."
+  type        = string
+  default     = "fdry-aigw-us-c2yj6j"
+}
+
 variable "gateway_name" {
   description = "Existing dedicated AI Gateway in East US 2."
   type        = string

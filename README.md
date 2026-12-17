@@ -6,9 +6,13 @@ subscription `fb7dfa70-78b9-4e56-8d2d-fa2eff765241`. The former
 
 The dedicated `Microsoft.ApiManagement/aigateways` resource
 `aigw-us-c2yj6j` still runs in **East US 2** with the same **public HTTPS
-frontend**. DeepSeek, Claude, the new Astra alias, and `model-router` use the
+frontend**. DeepSeek, Claude, and `model-router` use the
 `bulento-3340-centralus` project in the `bulento-3340-centralus-resource` Foundry
-account in **Central US**. The original 2M-TPM Astra alias still uses `bulento-3340-resource` in
+account in **Central US**. GPT-6.3 Astra uses the existing private
+`fdry-aigw-us-c2yj6j` account in **East US 2**, reached through the gateway's
+existing outbound subnet. Its Global Standard deployment allows worldwide
+inference processing; East US 2 is the resource location, not a processing
+boundary. The original 2M-TPM Astra alias still uses `bulento-3340-resource` in
 **East US**. DeepSeek now uses the `DeepSeek-V4.1-Flash-1017` catalog model
 and alias, alongside separate regular and fast Claude routes. Kimi's deployment,
 registration, and alias were removed and replaced with `model-router`.
@@ -32,6 +36,7 @@ These aliases are deployed and have passed direct gateway inference:
 | `claude-opus-5-5` | `claude-opus-5-5`, version `2` | Anthropic Messages | Global Standard | 117,000 | 117 |
 | `claude-opus-5-5-fast` | `claude-opus-5-5-fast`, version `2` | Anthropic Messages | Global Standard | 10,000 | 10 |
 | `bulento-3340-centralus-resource/gpt-6-2-astra` | `gpt-6.2-astra`, version `2026-11-17` | OpenAI chat completions and Responses | US Data Zone Standard | 333,000 | 333 |
+| `gpt-6.3-astra` | `gpt-6.3-astra`, version `2026-12-11` | OpenAI chat completions and Responses | Global Standard | 1,000,000 | 1,000 |
 | `model-router` | `model-router`, version `2025-11-18` | OpenAI chat completions and Responses | Global Standard | 2,000,000 | 2,000 |
 | `bulento-3340-resource/gpt-6-2-astra` (East US) | `gpt-6.2-astra`, version `2026-11-17` | OpenAI chat completions and Responses | Global Standard | 2,000,000 | 2,000 |
 
@@ -41,20 +46,27 @@ Claude's active Central US allocation was raised from 40 to 117 units using
 all unallocated Global Standard quota. Another 40 units remain assigned to
 the retained East US Claude deployment. DeepSeek 1017 uses 250 of its 1,000
 approved Global Standard units; Claude fast starts at the catalog default
-of 10 units from its separate 63-unit pool. Model router and Data Zone
-Astra already use their full approved quota pools; the original East US Astra
+of 10 units from its separate 63-unit pool. Model router, GPT-6.3 Astra Global
+Standard, and the remaining Central US Data Zone Astra deployment use their
+separate full approved quota pools; the original East US Astra
 allocation remains unchanged. Larger allocations require a reviewed
 capacity change within available quota.
 
+GPT-6.3 Astra was moved from Central US Data Zone Standard (333,000 TPM) to
+East US 2 Global Standard (1,000,000 TPM) after text and tool-call canary tests.
+The existing alias and URLs are unchanged. Its old Central US deployment and
+registration were retired after production verification, freeing the former
+US Data Zone quota. Other model allocations and networking remain unchanged.
+
 The obsolete `bulento-3340-westus3-resource/gpt-6-2-astra` compatibility
-alias was removed after the migration. The two retained Astra aliases each
-have one backend. The East US deployment is separately selectable, not
+alias was removed after the migration. Each retained Astra alias
+has one backend. The East US deployment is separately selectable, not
 automatic failover. West US 3 has no remaining model deployments.
 
 Central India did not list any of these four model families. Central US
 supports the deployed versions and ties the lowest published Astra Data Zone
 short-context rates checked against the Azure Retail Prices API. Its rates
-match West US 3, not a new discount; relocating does not increase TPM.
+match West US 3, not a new discount; relocating alone does not increase TPM.
 
 `FW-Kimi-K3`, `Kimi-K3.1-Pro`, `gpt-6-astra`, `gpt-chat-latest`, and
 `FW-DeepSeek-V4.1-Flash` are no longer in the live gateway inventory.
@@ -106,7 +118,7 @@ selects the underlying model for each request in Balanced mode.
 ## VS Code
 
 The installed **AI Gateway (Entra ID)** provider includes
-`DeepSeek-V4.1-Flash-1017` and `claude-opus-5-5-fast`, alongside regular Claude,
+`gpt-6.3-astra`, `DeepSeek-V4.1-Flash-1017`, and `claude-opus-5-5-fast`, alongside regular Claude,
 `model-router`, and the retained East US Astra route.
 The router advertises conservative 128,000-context/16,384-output client
 limits because its effective limits depend on the selected pool model.
@@ -118,9 +130,13 @@ For direct model selection, the catalog limits are:
 | [claude-opus-5-5-fast](https://ai.azure.com/catalog/models/claude-opus-5-5-fast), version `2` | 1,000,000 | 1,000,000 | 128,000 |
 | [DeepSeek-V4.1-Flash-1017](https://ai.azure.com/catalog/models/DeepSeek-V4.1-Flash-1017), version `2026-10-17` | 1,000,000 | 1,000,000 | 128,000 |
 | [gpt-6.2-astra](https://ai.azure.com/catalog/models/gpt-6.2-astra), version `2026-11-17` | 1,050,000 | 922,000 | 128,000 |
+| [gpt-6.3-astra](https://ai.azure.com/catalog/models/gpt-6.3-astra), version `2026-12-11` | 1,050,000 | 922,000 | 128,000 |
 
-Astra's separate input limit is documented in the
+GPT-6.2 Astra's separate input limit is documented in the
 [OpenAI model reference](https://developers.openai.com/api/docs/models/gpt-6.2-astra).
+Select **gpt-6.3-astra** under **AI Gateway (Entra ID)** for the East US 2 Global Standard
+deployment. It uses the native Responses API with `store: false` and encrypted
+reasoning history for tool-result requests. The existing models remain selectable.
 Select **gpt-6.2-astra** under **AI Gateway (Entra ID)**. It uses the native
 Responses API because this deployment's Chat Completions API rejects tool
 requests with reasoning and also rejects the suggested `none` setting.
@@ -163,12 +179,16 @@ local keys should be enabled. Check the client credential and retry a new chat.
 
 ## Terraform roots and ownership
 
-The [live-model root](terraform/us-models/README.md) manages the new Central US
-DeepSeek 1017 and Claude fast deployments, registrations, and aliases in
-independent local state. It reads the existing account, gateway, and provider
+The [live-model root](terraform/us-models/README.md) manages Central US
+DeepSeek 1017 and Claude fast, plus East US 2 Global Standard GPT-6.3 Astra,
+their registrations, and their aliases in independent local state.
+It reads the existing accounts, gateway, and providers
 without changing networking, identities, roles, keys, or other models.
 It stages and verifies replacement routes before retiring the old DeepSeek
 alias, registration, and deployment.
+GPT-6.3 Astra's three ARM-created resources are owned by the retained local
+state. Its declarative import blocks record the East US 2 deployment,
+registration, and unchanged gateway alias IDs.
 
 The roots below still describe the prior East US 2 configuration. Their state
 is separate from the live-model root. Do not apply them to reconcile the live

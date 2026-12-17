@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("ChatClient3")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+24699d08b3c5d254a504663056e3ed63a5f7aa2a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+706ee799667ece9d182ad8814392b540ae6cb9f9")]
 [assembly: System.Reflection.AssemblyProductAttribute("ChatClient3")]
 [assembly: System.Reflection.AssemblyTitleAttribute("ChatClient3")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
